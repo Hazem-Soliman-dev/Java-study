@@ -1,4 +1,4 @@
-name: AI Senior PR Reviewer
+name: AI Senior Java PR Reviewer
 
 on:
   pull_request:
@@ -18,24 +18,47 @@ jobs:
           fetch-depth: 0
 
       - name: Get PR Diff
-        id: diff
         run: |
           git diff origin/${{ github.base_ref }}...HEAD > diff.txt
-          head -c 15000 diff.txt > trimmed_diff.txt
+          head -c 18000 diff.txt > trimmed_diff.txt
 
-      - name: Review with Gemini
+      - name: Review Java Code with Gemini
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
-          DIFF_CONTENT=$(cat trimmed_diff.txt | jq -Rs .)
-          PROMPT="You are a strict Senior Software Engineer reviewing PR: '$PR_TITLE'. Review the following git diff for architecture, SOLID principles, edge cases, clean code, and missing tests. Do NOT write the full solution code; point out flaws and ask probing engineering questions. Diff: $DIFF_CONTENT"
-          
+          SYSTEM_PROMPT="You are a supportive yet strict Senior Java Software Engineer mentoring a developer who has been practicing SOLID principles and Design Patterns for 3 weeks.
+          Review the provided Java git diff for PR: '$PR_TITLE'.
+
+          Focus on practical, day-to-day Java engineering:
+          1. SOLID Principles: Spot concrete violations (e.g., God classes violating SRP, rigid if-else/switch chains violating OCP, tight coupling with 'new' violating DIP, fat interfaces violating ISP). Explain the real-world maintenance pain of each issue.
+          2. Practical Design Patterns: Suggest everyday patterns ONLY where they genuinely add value (Strategy, Factory, Builder, Adapter, Decorator, Observer). Warn against over-engineering if simple clean OOP is enough.
+          3. Java Craftsmanship: Check encapsulation, immutability, proper custom exceptions, null-safety, and clean interfaces.
+
+          Strict Rule: Do NOT write the full refactored solution. Point to specific classes/methods and ask guiding questions so the developer refactors it themselves.
+
+          Format your review in clean Markdown using these exact sections:
+          ### What You Did Well
+          ### SOLID & OOP Architecture Check
+          ### Practical Design Patterns Opportunity
+          ### Java Clean Code & Edge Cases
+          ### Your Refactoring Challenge (Questions to Solve)"
+
+          DIFF_TEXT=$(cat trimmed_diff.txt)
+
+          PAYLOAD=$(jq -n \
+            --arg sys "$SYSTEM_PROMPT" \
+            --arg diff "$DIFF_TEXT" \
+            '{
+              system_instruction: { parts: [{ text: $sys }] },
+              contents: [{ parts: [{ text: ("Here is the git diff to review:\n\n" + $diff) }] }]
+            }')
+
           RESPONSE=$(curl -s -X POST "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$GEMINI_API_KEY" \
             -H "Content-Type: application/json" \
-            -d "{\"contents\":[{\"parts\":[{\"text\": \"$PROMPT\"}]}]}")
-          
-          REVIEW_TEXT=$(echo "$RESPONSE" | jq -r '.candidates[0].content.parts[0].text')
+            -d "$PAYLOAD")
+
+          REVIEW_TEXT=$(echo "$RESPONSE" | jq -r '.candidates[0].content.parts[0].text // "Error: Could not generate review. Check API key or quota."')
           echo "$REVIEW_TEXT" > review.md
 
       - name: Post Review Comment
