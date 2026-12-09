@@ -1,0 +1,44 @@
+name: AI Senior PR Reviewer
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get PR Diff
+        id: diff
+        run: |
+          git diff origin/${{ github.base_ref }}...HEAD > diff.txt
+          head -c 15000 diff.txt > trimmed_diff.txt
+
+      - name: Review with Gemini
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          DIFF_CONTENT=$(cat trimmed_diff.txt | jq -Rs .)
+          PROMPT="You are a strict Senior Software Engineer reviewing PR: '$PR_TITLE'. Review the following git diff for architecture, SOLID principles, edge cases, clean code, and missing tests. Do NOT write the full solution code; point out flaws and ask probing engineering questions. Diff: $DIFF_CONTENT"
+          
+          RESPONSE=$(curl -s -X POST "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$GEMINI_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d "{\"contents\":[{\"parts\":[{\"text\": \"$PROMPT\"}]}]}")
+          
+          REVIEW_TEXT=$(echo "$RESPONSE" | jq -r '.candidates[0].content.parts[0].text')
+          echo "$REVIEW_TEXT" > review.md
+
+      - name: Post Review Comment
+        uses: thollander/actions-comment-pull-request@v2
+        with:
+          filePath: review.md
