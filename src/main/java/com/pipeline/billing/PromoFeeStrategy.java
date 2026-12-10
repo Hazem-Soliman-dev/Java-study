@@ -20,6 +20,11 @@ public class PromoFeeStrategy implements FeeStrategy {
     }
 
     @Override
+    public String supportedType() {
+        return "PROMO";
+    }
+
+    @Override
     public String getFeeDescription() {
         return "PROMO fee";
     }
