@@ -18,6 +18,11 @@ public class MinimumFeeStrategy implements FeeStrategy {
     }
 
     @Override
+    public String supportedType() {
+        return "MINIMUM";
+    }
+
+    @Override
     public String getFeeDescription() {
         return "MINIMUM fee with 14% VAT";
     }

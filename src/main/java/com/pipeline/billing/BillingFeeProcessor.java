@@ -1,40 +1,51 @@
 package com.pipeline.billing;
 
-import java.util.Optional;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
-public class BillingFeeProcessor {
+public final class FeeCalculatorFactory {
 
-    private static final long NO_FEE_RESULT = 0;
+    private final Map<String, FeeStrategy> strategies;
 
-    private long totalCollectedFees;
+    public FeeCalculatorFactory(List<FeeStrategy> strategies) {
+        Objects.requireNonNull(strategies, "strategies must not be null");
 
-    public long processFee(long amountInPiastres, String feeType) {
-        if (amountInPiastres < 0) {
-            throw new IllegalArgumentException("Bill amount cannot be negative: " + amountInPiastres);
-        }
-
-        if (feeType == null || feeType.isBlank()) {
-            System.err.println("[ERROR] Fee type is missing, defaulting to 0");
-            return NO_FEE_RESULT;
-        }
-
-        Optional<FeeStrategy> strategy = FeeCalculatorFactory.create(feeType);
-        if (strategy.isEmpty()) {
-            System.err.println("[WARN] Unknown fee type: " + feeType);
-            return NO_FEE_RESULT;
-        }
-
-        FeeStrategy feeStrategy = strategy.get();
-        long fee = feeStrategy.calculateFee(amountInPiastres);
-        System.out.println("[BILLING] Applied " + feeStrategy.getFeeDescription() + ": " + fee + " piastres");
-
-        totalCollectedFees += fee;
-        System.out.println("[AUDIT] Total collected fees so far: " + totalCollectedFees + " piastres");
-
-        return fee;
+        this.strategies = strategies.stream()
+                .map(strategy -> Objects.requireNonNull(strategy, "strategy must not be null"))
+                .collect(Collectors.toUnmodifiableMap(
+                        FeeCalculatorFactory::normalizedSupportedType,
+                        Function.identity()
+                ));
     }
 
-    public long getTotalCollectedFees() {
-        return totalCollectedFees;
+    public FeeStrategy getStrategy(String feeType) {
+        if (feeType == null || feeType.isBlank()) {
+            throw new UnsupportedFeeTypeException(feeType);
+        }
+
+        String normalizedFeeType = feeType.trim().toUpperCase(Locale.ROOT);
+        FeeStrategy strategy = strategies.get(normalizedFeeType);
+
+        if (strategy == null) {
+            throw new UnsupportedFeeTypeException(feeType);
+        }
+
+        return strategy;
+    }
+
+    private static String normalizedSupportedType(FeeStrategy strategy) {
+        String supportedType = strategy.supportedType();
+
+        if (supportedType == null || supportedType.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Strategy type must not be null or blank: " + strategy.getClass().getName()
+            );
+        }
+
+        return supportedType.trim().toUpperCase(Locale.ROOT);
     }
 }

@@ -14,6 +14,11 @@ public class StandardFeeStrategy implements FeeStrategy {
     }
 
     @Override
+    public String supportedType() {
+        return "STANDARD";
+    }
+
+    @Override
     public String getFeeDescription() {
         return "STANDARD 14% VAT fee";
     }

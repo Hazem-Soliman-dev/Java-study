@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -22,9 +24,14 @@ class FeeCalculatorTest {
             "1000000000000000, 57000000000000"
     })
     void appliesMinimumFeeToSmallBills(long amount, long expectedFee) {
+        // Arrange
         MinimumFeeStrategy strategy = new MinimumFeeStrategy();
 
-        assertEquals(expectedFee, strategy.calculateFee(amount));
+        // Act
+        long actualFee = strategy.calculateFee(amount);
+
+        // Assert
+        assertEquals(expectedFee, actualFee);
     }
 
     @DisplayName("Applies the standard fee to a large bill")
@@ -37,9 +44,14 @@ class FeeCalculatorTest {
             "1000000000000000, 140000000000000"
     })
     void appliesStandardFeeToLargeBills(long amount, long expectedFee) {
+        // Arrange
         StandardFeeStrategy strategy = new StandardFeeStrategy();
 
-        assertEquals(expectedFee, strategy.calculateFee(amount));
+        // Act
+        long actualFee = strategy.calculateFee(amount);
+
+        // Assert
+        assertEquals(expectedFee, actualFee);
     }
 
     @DisplayName("Applies the promotional fee after the discount")
@@ -52,17 +64,24 @@ class FeeCalculatorTest {
             "1000000000000000, 99999999999900"
     })
     void appliesPromotionalFee(long amount, long expectedFee) {
+        // Arrange
         PromoFeeStrategy strategy = new PromoFeeStrategy();
 
-        assertEquals(expectedFee, strategy.calculateFee(amount));
+        // Act
+        long actualFee = strategy.calculateFee(amount);
+
+        // Assert
+        assertEquals(expectedFee, actualFee);
     }
 
     @DisplayName("Rejects negative bill amounts in the processor")
     @ParameterizedTest
     @CsvSource({"-1", "-500"})
     void rejectsNegativeBillAmount(long amount) {
-        BillingFeeProcessor processor = new BillingFeeProcessor();
+        // Arrange
+        BillingFeeProcessor processor = new BillingFeeProcessor(createFactory());
 
+        // Act / Assert
         assertAll(
                 () -> assertThrows(IllegalArgumentException.class,
                         () -> processor.processFee(amount, "STANDARD")),
@@ -74,13 +93,19 @@ class FeeCalculatorTest {
     @ParameterizedTest
     @CsvSource({"-1", "-500"})
     void strategiesRejectNegativeBillAmounts(long amount) {
+        // Arrange
+        MinimumFeeStrategy minimumStrategy = new MinimumFeeStrategy();
+        StandardFeeStrategy standardStrategy = new StandardFeeStrategy();
+        PromoFeeStrategy promoStrategy = new PromoFeeStrategy();
+
+        // Act / Assert
         assertAll(
                 () -> assertThrows(IllegalArgumentException.class,
-                        () -> new MinimumFeeStrategy().calculateFee(amount)),
+                        () -> minimumStrategy.calculateFee(amount)),
                 () -> assertThrows(IllegalArgumentException.class,
-                        () -> new StandardFeeStrategy().calculateFee(amount)),
+                        () -> standardStrategy.calculateFee(amount)),
                 () -> assertThrows(IllegalArgumentException.class,
-                        () -> new PromoFeeStrategy().calculateFee(amount))
+                        () -> promoStrategy.calculateFee(amount))
         );
     }
 
@@ -95,28 +120,46 @@ class FeeCalculatorTest {
             "promo, PromoFeeStrategy"
     })
     void factoryCreatesSupportedStrategies(String feeType, String expectedClass) {
-        FeeStrategy strategy = FeeCalculatorFactory.create(feeType).orElseThrow();
+        // Arrange
+        FeeCalculatorFactory factory = createFactory();
 
+        // Act
+        FeeStrategy strategy = factory.getStrategy(feeType);
+
+        // Assert
         assertEquals(expectedClass, strategy.getClass().getSimpleName());
         assertFalse(strategy.getFeeDescription().isBlank());
     }
 
-    @DisplayName("Factory returns no strategy for unsupported or missing fee types")
+    @DisplayName("Rejects unsupported, blank, and null fee types")
     @ParameterizedTest
     @CsvSource(value = {"UNKNOWN", "''", "NULL"}, nullValues = "NULL")
-    void factoryReturnsEmptyForUnsupportedFeeTypes(String feeType) {
-        assertFalse(FeeCalculatorFactory.create(feeType).isPresent());
+    void rejectsUnsupportedFeeType(String feeType) {
+        // Arrange
+        FeeCalculatorFactory factory = createFactory();
+
+        // Act
+        UnsupportedFeeTypeException exception = assertThrows(
+                UnsupportedFeeTypeException.class,
+                () -> factory.getStrategy(feeType)
+        );
+
+        // Assert
+        assertEquals("Unsupported fee type: " + String.valueOf(feeType), exception.getMessage());
     }
 
     @DisplayName("Processor accumulates fees from multiple strategy calls")
     @Test
     void processorAccumulatesCollectedFees() {
-        BillingFeeProcessor processor = new BillingFeeProcessor();
+        // Arrange
+        BillingFeeProcessor processor = new BillingFeeProcessor(createFactory());
 
+        // Act
         long standardFee = processor.processFee(20000, "STANDARD");
         long minimumFee = processor.processFee(3000, "MINIMUM");
         long promoFee = processor.processFee(5000, "PROMO");
 
+        // Assert
         assertAll(
                 () -> assertEquals(2800, standardFee),
                 () -> assertEquals(570, minimumFee),
@@ -129,9 +172,14 @@ class FeeCalculatorTest {
     @ParameterizedTest
     @CsvSource(value = {"UNKNOWN", "''", "NULL"}, nullValues = "NULL")
     void unknownFeeTypesDoNotChangeCollectedTotal(String feeType) {
-        BillingFeeProcessor processor = new BillingFeeProcessor();
+        // Arrange
+        BillingFeeProcessor processor = new BillingFeeProcessor(createFactory());
 
-        assertEquals(0, processor.processFee(1000, feeType));
+        // Act
+        long fee = processor.processFee(1000, feeType);
+
+        // Assert
+        assertEquals(0, fee);
         assertEquals(0, processor.getTotalCollectedFees());
     }
 
@@ -143,8 +191,21 @@ class FeeCalculatorTest {
             "PROMO, 0"
     })
     void zeroBillsAreHandledByEveryStrategy(String feeType, long expectedFee) {
-        BillingFeeProcessor processor = new BillingFeeProcessor();
+        // Arrange
+        BillingFeeProcessor processor = new BillingFeeProcessor(createFactory());
 
-        assertEquals(expectedFee, processor.processFee(0, feeType));
+        // Act
+        long actualFee = processor.processFee(0, feeType);
+
+        // Assert
+        assertEquals(expectedFee, actualFee);
+    }
+
+    private FeeCalculatorFactory createFactory() {
+        return new FeeCalculatorFactory(List.of(
+                new MinimumFeeStrategy(),
+                new StandardFeeStrategy(),
+                new PromoFeeStrategy()
+        ));
     }
 }
