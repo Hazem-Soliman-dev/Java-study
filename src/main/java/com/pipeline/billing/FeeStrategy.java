@@ -4,5 +4,7 @@ public interface FeeStrategy {
 
     long calculateFee(long amountInPiastres);
 
+    String supportedType();
+
     String getFeeDescription();
 }
