@@ -27,6 +27,16 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "❌ Error: GEMINI_API_KEY secret is empty or not found in Repository Secrets." > review.md
+            exit 0
+          fi
+
+          if [ ! -s trimmed_diff.txt ]; then
+            echo "⚠️ Warning: No code changes detected in git diff against ${{ github.base_ref }}." > review.md
+            exit 0
+          fi
+
           SYSTEM_PROMPT="You are a supportive yet strict Senior Java Software Engineer mentoring a developer who has been practicing SOLID principles and Design Patterns for 3 weeks.
           Review the provided Java git diff for PR: '$PR_TITLE'.
 
@@ -44,21 +54,19 @@ jobs:
           ### Java Clean Code & Edge Cases
           ### Your Refactoring Challenge (Questions to Solve)"
 
-          DIFF_TEXT=$(cat trimmed_diff.txt)
-
-          PAYLOAD=$(jq -n \
+          jq -n \
             --arg sys "$SYSTEM_PROMPT" \
-            --arg diff "$DIFF_TEXT" \
+            --rawfile diff trimmed_diff.txt \
             '{
               system_instruction: { parts: [{ text: $sys }] },
               contents: [{ parts: [{ text: ("Here is the git diff to review:\n\n" + $diff) }] }]
-            }')
+            }' > payload.json
 
           RESPONSE=$(curl -s -X POST "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$GEMINI_API_KEY" \
             -H "Content-Type: application/json" \
-            -d "$PAYLOAD")
+            -d @payload.json)
 
-          REVIEW_TEXT=$(echo "$RESPONSE" | jq -r '.candidates[0].content.parts[0].text // "Error: Could not generate review. Check API key or quota."')
+          REVIEW_TEXT=$(echo "$RESPONSE" | jq -r '.candidates[0].content.parts[0].text // ("❌ Gemini API Error: " + (.error.message // tostring))')
           echo "$REVIEW_TEXT" > review.md
 
       - name: Post Review Comment
