@@ -1,5 +1,6 @@
 package com.pipeline.billing;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -15,9 +16,9 @@ public final class FeeCalculatorFactory {
     }
 
     public static Optional<FeeStrategy> create(String feeType) {
-        if (feeType == null) {
+        if (feeType == null || feeType.isBlank()) {
             return Optional.empty();
         }
-        return Optional.ofNullable(STRATEGIES.get(feeType));
+        return Optional.ofNullable(STRATEGIES.get(feeType.trim().toUpperCase(Locale.ROOT)));
     }
 }

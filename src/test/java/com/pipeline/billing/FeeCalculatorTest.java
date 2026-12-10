@@ -88,8 +88,11 @@ class FeeCalculatorTest {
     @ParameterizedTest
     @CsvSource({
             "MINIMUM, MinimumFeeStrategy",
+            "minimum, MinimumFeeStrategy",
             "STANDARD, StandardFeeStrategy",
-            "PROMO, PromoFeeStrategy"
+            " STANDARD , StandardFeeStrategy",
+            "PROMO, PromoFeeStrategy",
+            "promo, PromoFeeStrategy"
     })
     void factoryCreatesSupportedStrategies(String feeType, String expectedClass) {
         FeeStrategy strategy = FeeCalculatorFactory.create(feeType).orElseThrow();
@@ -100,7 +103,7 @@ class FeeCalculatorTest {
 
     @DisplayName("Factory returns no strategy for unsupported or missing fee types")
     @ParameterizedTest
-    @CsvSource(value = {"UNKNOWN", "NULL"}, nullValues = "NULL")
+    @CsvSource(value = {"UNKNOWN", "''", "NULL"}, nullValues = "NULL")
     void factoryReturnsEmptyForUnsupportedFeeTypes(String feeType) {
         assertFalse(FeeCalculatorFactory.create(feeType).isPresent());
     }
