@@ -15,6 +15,9 @@ public final class FeeCalculatorFactory {
     }
 
     public static Optional<FeeStrategy> create(String feeType) {
+        if (feeType == null) {
+            return Optional.empty();
+        }
         return Optional.ofNullable(STRATEGIES.get(feeType));
     }
 }

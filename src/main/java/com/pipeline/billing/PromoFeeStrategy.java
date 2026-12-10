@@ -8,6 +8,10 @@ public class PromoFeeStrategy implements FeeStrategy {
 
     @Override
     public long calculateFee(long amountInPiastres) {
+        if (amountInPiastres < 0) {
+            throw new IllegalArgumentException("Bill amount cannot be negative: " + amountInPiastres);
+        }
+
         long discountedAmount = amountInPiastres - PROMO_DISCOUNT_IN_PIASTRES;
         if (discountedAmount < MINIMUM_DISCOUNTED_AMOUNT_IN_PIASTRES) {
             discountedAmount = MINIMUM_DISCOUNTED_AMOUNT_IN_PIASTRES;
