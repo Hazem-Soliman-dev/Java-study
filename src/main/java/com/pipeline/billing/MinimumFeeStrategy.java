@@ -8,10 +8,12 @@ public class MinimumFeeStrategy implements FeeStrategy {
 
     @Override
     public long calculateFee(long amountInPiastres) {
-        long baseFee = Math.round(amountInPiastres * BASE_FEE_RATE);
-        if (baseFee < MINIMUM_BASE_FEE_IN_PIASTRES) {
-            baseFee = MINIMUM_BASE_FEE_IN_PIASTRES;
+        if (amountInPiastres < 0) {
+            throw new IllegalArgumentException("Bill amount cannot be negative: " + amountInPiastres);
         }
+
+        long baseFee = Math.round(amountInPiastres * BASE_FEE_RATE);
+        baseFee = Math.max(baseFee, MINIMUM_BASE_FEE_IN_PIASTRES);
         return baseFee + Math.round(baseFee * VAT_RATE);
     }
 

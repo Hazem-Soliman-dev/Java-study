@@ -14,12 +14,14 @@ public class Main {
         long standardFee = processor.processFee(STANDARD_BILL_AMOUNT, "STANDARD");
         long minimumFee = processor.processFee(MINIMUM_BILL_AMOUNT, "MINIMUM");
         long promoFee = processor.processFee(PROMO_BILL_AMOUNT, "PROMO");
-        long invalidFee = processor.processFee(INVALID_BILL_AMOUNT, "STANDARD");
-
         System.out.println("Standard Fee: " + standardFee);
         System.out.println("Minimum Fee: " + minimumFee);
         System.out.println("Promo Fee: " + promoFee);
-        System.out.println("Invalid Fee Result: " + invalidFee);
+        try {
+            processor.processFee(INVALID_BILL_AMOUNT, "STANDARD");
+        } catch (IllegalArgumentException exception) {
+            System.out.println("Invalid bill amount rejected: " + exception.getMessage());
+        }
         System.out.println("Processor Total Collected Fees: " + processor.getTotalCollectedFees());
     }
 }

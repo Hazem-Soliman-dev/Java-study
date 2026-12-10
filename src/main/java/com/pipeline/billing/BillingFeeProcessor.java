@@ -4,15 +4,13 @@ import java.util.Optional;
 
 public class BillingFeeProcessor {
 
-    private static final long INVALID_FEE_RESULT = -1;
     private static final long NO_FEE_RESULT = 0;
 
     private long totalCollectedFees;
 
     public long processFee(long amountInPiastres, String feeType) {
         if (amountInPiastres < 0) {
-            System.err.println("[ERROR] Invalid bill amount: " + amountInPiastres);
-            return INVALID_FEE_RESULT;
+            throw new IllegalArgumentException("Bill amount cannot be negative: " + amountInPiastres);
         }
 
         if (feeType == null || feeType.isBlank()) {

@@ -6,6 +6,10 @@ public class StandardFeeStrategy implements FeeStrategy {
 
     @Override
     public long calculateFee(long amountInPiastres) {
+        if (amountInPiastres < 0) {
+            throw new IllegalArgumentException("Bill amount cannot be negative: " + amountInPiastres);
+        }
+
         return Math.round(amountInPiastres * STANDARD_FEE_RATE);
     }
 
