@@ -1,5 +1,7 @@
 package com.pipeline.billing;
 
+import java.util.Optional;
+
 public class BillingFeeProcessor {
 
     public static long totalCollectedFees = 0;
@@ -15,29 +17,15 @@ public class BillingFeeProcessor {
             return 0;
         }
 
-        long fee = 0;
-
-        if (feeType.equals("STANDARD")) {
-            fee = Math.round(amountInPiastres * 0.14);
-            System.out.println("[BILLING] Applied STANDARD 14% VAT fee: " + fee + " piastres");
-        } else if (feeType.equals("MINIMUM")) {
-            long baseFee = Math.round(amountInPiastres * 0.05);
-            if (baseFee < 500) {
-                baseFee = 500;
-            }
-            fee = baseFee + Math.round(baseFee * 0.14);
-            System.out.println("[BILLING] Applied MINIMUM fee with 14% VAT: " + fee + " piastres");
-        } else if (feeType.equals("PROMO")) {
-            long discountedAmount = amountInPiastres - 1000;
-            if (discountedAmount < 0) {
-                discountedAmount = 0;
-            }
-            fee = Math.round(discountedAmount * 0.10);
-            System.out.println("[BILLING] Applied PROMO fee: " + fee + " piastres");
-        } else {
+        Optional<FeeStrategy> strategy = FeeCalculatorFactory.create(feeType);
+        if (strategy.isEmpty()) {
             System.err.println("[WARN] Unknown fee type: " + feeType);
             return 0;
         }
+
+        FeeStrategy feeStrategy = strategy.get();
+        long fee = feeStrategy.calculateFee(amountInPiastres);
+        System.out.println("[BILLING] Applied " + feeStrategy.getFeeDescription() + ": " + fee + " piastres");
 
         totalCollectedFees += fee;
         System.out.println("[AUDIT] Total collected fees so far: " + totalCollectedFees + " piastres");
